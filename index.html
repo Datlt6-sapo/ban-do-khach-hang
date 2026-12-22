@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#14283b">
+<title>Sapo Map · Gia Lai – Đắk Lắk – Bình Định – Phú Yên</title>
+<meta name="description" content="Bản đồ khách hàng Sapo tại Gia Lai, Đắk Lắk, Bình Định và Phú Yên.">
+<link rel="icon" type="image/svg+xml" href="favicon.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&display=swap">
+<link rel="stylesheet" href="vendor/maplibre-gl.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="app">
+  <aside class="side">
+    <div class="brand"><span class="brand-ic" data-ic="pin"></span><div><b>SAPO<i>MAP</i></b><small>BẢN ĐỒ KHÁCH HÀNG</small></div></div>
+    <div class="ws"><span class="ws-ic" data-team-short></span><div><b data-team></b><small id="wsArea">4 địa bàn</small></div></div>
+    <nav class="nav" aria-label="Điều hướng">
+      <button data-view="map"><span data-ic="map"></span><span><span class="l">Khám phá </span>bản đồ</span></button>
+      <button data-view="list"><span data-ic="users"></span><span>Danh sách<span class="l"> khách hàng</span></span></button>
+      <button data-view="admin"><span data-ic="shield"></span><span>Quản trị<span class="l"> &amp; bảo mật</span></span></button>
+    </nav>
+    <div class="side-label">ĐỊA BÀN</div>
+    <div class="side-areas" id="sideAreas"></div>
+    <div class="side-end"><p class="conn"><span class="dot" id="connDot"></span><span id="connText">Đang tải dữ liệu</span></p><small>© <span data-year></span> <span data-team></span></small></div>
+  </aside>
+
+  <main class="main">
+    <div id="demoBar" class="notice" hidden>Đang xem <b>dữ liệu mẫu</b>, không phải khách hàng thật. <a href="./">Về dữ liệu thật</a></div>
+    <section class="head">
+      <div><h1 id="title"></h1><p id="subtitle"></p></div>
+      <a class="btn primary" id="addBtn" href="submit/"><span data-ic="plus"></span>Thêm khách hàng</a>
+    </section>
+    <section class="stats" id="stats" aria-label="Số khách hàng theo địa bàn"></section>
+
+    <section class="panel" id="explorer">
+      <div class="tools">
+        <label class="search"><span data-ic="search"></span><input id="q" type="search" placeholder="Tìm khách hàng, thương hiệu, địa chỉ..." aria-label="Tìm khách hàng"><kbd>Ctrl K</kbd></label>
+        <div class="chips" id="cats" role="group" aria-label="Lọc ngành hàng"></div>
+      </div>
+      <div class="board" id="board">
+        <div class="places">
+          <div class="places-head"><b id="listTitle">Danh sách địa điểm</b><span id="count"></span></div>
+          <div class="places-scroll" id="rows"></div>
+        </div>
+        <div class="mapbox" id="mapbox">
+          <div id="map" aria-label="Bản đồ khách hàng"></div>
+          <div class="map-top">
+            <div class="map-btns">
+              <button id="bNear"><span data-ic="target"></span>Gần tôi</button>
+              <button id="bAll"><span data-ic="layers"></span>Xem tất cả</button>
+              <button id="bFull"><span data-ic="expand"></span><span id="fullText">Phóng to</span></button>
+            </div>
+            <form class="near" id="nearForm">
+              <input id="nearQ" placeholder="Địa chỉ, tọa độ hoặc link Google Maps" aria-label="Tìm quanh một vị trí" autocomplete="off">
+              <button class="btn primary">Tìm gần nhất</button>
+              <p id="nearMsg" role="status"></p>
+            </form>
+          </div>
+          <div class="legend"><span class="c-fnb">FnB</span><span class="c-retail">Bán lẻ</span><span class="c-service">Dịch vụ</span><span class="c-other">Khác</span></div>
+          <article class="detail" id="detail" hidden aria-live="polite"></article>
+        </div>
+      </div>
+    </section>
+
+    <section class="panel admin" id="admin" hidden>
+      <h2>Địa điểm chỉ hiện trên bản đồ sau khi được duyệt</h2>
+      <p>Mọi thông tin gửi từ form đều vào Google Sheet với trạng thái “Chờ duyệt”. Người quản lý Sheet kiểm tra rồi chuyển sang “Công khai” thì địa điểm mới xuất hiện ở đây.</p>
+      <dl>
+        <div><dt>Ai duyệt được?</dt><dd>Chỉ tài khoản Google được chủ Sheet cấp quyền chỉnh sửa.</dd></div>
+        <div><dt>Người xem thấy gì?</dt><dd>Tên, ngành hàng, địa chỉ, mô tả và ảnh của địa điểm đã duyệt. Ghi chú nội bộ không được gửi ra web.</dd></div>
+        <div><dt>Muốn gỡ một khách?</dt><dd>Đổi trạng thái sang “Từ chối” trong Sheet, tải lại trang là biến mất.</dd></div>
+      </dl>
+    </section>
+  </main>
+</div>
+<dialog id="photo"><button aria-label="Đóng ảnh" data-ic="x"></button><img alt=""></dialog>
+<script src="config.js"></script>
+<script src="data/areas.js"></script>
+<script src="vendor/maplibre-gl.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
