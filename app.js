@@ -210,21 +210,45 @@ $('bFull').onclick = () => setFull(!document.body.classList.contains('full'));
 /* ---------- sự kiện chung ---------- */
 document.addEventListener('click', e => {
   const t = e.target.closest('[data-area],[data-cat],[data-view],[data-id].row,[data-photo],[data-video]'); if (!t) return;
-  if (t.dataset.photo || t.dataset.video) {
-    const m = document.createElement(t.dataset.photo ? 'img' : 'iframe');
-    if (t.dataset.photo) m.alt = ''; else { m.allow = 'autoplay; fullscreen'; m.allowFullscreen = true; m.title = 'Video cửa hàng'; m.credentialless = true; } // không dùng phiên Google của người xem: phiên hết hạn làm trình phát báo lỗi
-    m.src = t.dataset.photo || `https://drive.google.com/file/d/${t.dataset.video}/preview`; $('photoBox').replaceChildren(m); $('photo').showModal();
-    if (t.dataset.video) {
-      const p = document.createElement('p'); p.append('Video mới tải lên cần vài phút mới xem được. ', Object.assign(document.createElement('a'), { textContent: 'Mở trên Google Drive', href: `https://drive.google.com/file/d/${t.dataset.video}/view`, target: '_blank', rel: 'noopener' })); $('photoBox').append(p);
-    }
-  }
+  if (t.dataset.photo || t.dataset.video) { const all = [...t.closest('.gal').children]; openMedia(all.map(b => ({ photo: b.dataset.photo, video: b.dataset.video })), all.indexOf(t)); }
   else if ('area' in t.dataset) setArea(t.dataset.area);
   else if ('cat' in t.dataset) { state.cat = t.dataset.cat; render(); }
   else if (t.dataset.view) { state.view = t.dataset.view; setFull(false); render(); scrollTo(0, 0); }
   else select(t.dataset.id);
 });
-$('photo').onclick = () => $('photo').close();
-$('photo').onclose = () => $('photoBox').replaceChildren(); // dừng video khi đóng
+
+/* ---------- xem ảnh, video lớn: vuốt ngang để chuyển ---------- */
+const box = $('photoBox'); let media = [], cur = -1, aim = null, aimTimer;
+const playVideo = i => {
+  const f = Object.assign(document.createElement('iframe'), { allow: 'autoplay; fullscreen', allowFullscreen: true, title: 'Video cửa hàng', credentialless: true }); // không dùng phiên Google của người xem: phiên hết hạn làm trình phát báo lỗi
+  f.src = `https://drive.google.com/file/d/${media[i].video}/preview`; box.children[i].querySelector('.play').replaceWith(f);
+};
+const poster = id => { const b = document.createElement('button'); b.className = 'play'; b.setAttribute('aria-label', 'Phát video'); const m = new Image(); m.alt = ''; m.referrerPolicy = 'no-referrer'; m.onerror = () => m.remove(); m.src = `https://drive.google.com/thumbnail?id=${id}&sz=w1200`; b.append(m); return b; };
+function showSlide(i) {
+  if (i === cur) return;
+  const old = box.children[cur]?.querySelector('iframe'); if (old) old.replaceWith(poster(media[cur].video)); // dừng video khi chuyển
+  cur = i;
+  [i, i + 1, i - 1].forEach(k => { const m = box.children[k]?.querySelector('img[data-src]'); if (m) { m.src = m.dataset.src; m.removeAttribute('data-src'); } });
+  $('photoNo').textContent = `${i + 1} / ${media.length}`; $('photoNo').hidden = media.length < 2;
+  $('photoPrev').hidden = i === 0; $('photoNext').hidden = i === media.length - 1;
+}
+function openMedia(list, i) {
+  media = list; cur = -1; aim = null;
+  box.replaceChildren(...list.map((x, k) => {
+    const d = document.createElement('div'); d.className = 'slide';
+    if (x.photo) { const m = new Image(); m.alt = `Ảnh ${k + 1} / ${list.length}`; m.referrerPolicy = 'no-referrer'; m.draggable = false; m.dataset.src = x.photo; d.append(m); }
+    else { const p = document.createElement('p'); p.append('Video mới tải lên cần vài phút mới xem được. ', Object.assign(document.createElement('a'), { textContent: 'Mở trên Google Drive', href: `https://drive.google.com/file/d/${x.video}/view`, target: '_blank', rel: 'noopener' })); d.append(poster(x.video), p); }
+    return d;
+  }));
+  $('photo').showModal(); box.scrollTo({ left: i * box.clientWidth, behavior: 'instant' }); showSlide(i); if (list[i].video) playVideo(i);
+}
+const goMedia = n => { const i = Math.min(media.length - 1, Math.max(0, (aim ?? cur) + n)); aim = i; clearTimeout(aimTimer); aimTimer = setTimeout(() => { aim = null; }, 600); box.scrollTo({ left: i * box.clientWidth, behavior: 'smooth' }); };
+box.onscroll = () => { if ($('photo').open && box.clientWidth) showSlide(Math.min(media.length - 1, Math.max(0, Math.round(box.scrollLeft / box.clientWidth)))); };
+addEventListener('resize', () => { if ($('photo').open) box.scrollTo({ left: cur * box.clientWidth, behavior: 'instant' }); });
+$('photoPrev').onclick = () => goMedia(-1); $('photoNext').onclick = () => goMedia(1); $('photoClose').onclick = () => $('photo').close();
+box.onclick = e => { if (e.target.closest('.play')) playVideo(cur); else if (e.target.className === 'slide') $('photo').close(); };
+$('photo').onkeydown = e => { const n = { ArrowLeft: -1, ArrowRight: 1 }[e.key]; if (n) { e.preventDefault(); goMedia(n); } };
+$('photo').onclose = () => { box.replaceChildren(); media = []; cur = -1; }; // dừng video khi đóng
 $('q').oninput = e => { state.q = e.target.value; render(); };
 addEventListener('keydown', e => {
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); if (state.view === 'admin') { state.view = 'map'; render(); } $('q').focus(); }

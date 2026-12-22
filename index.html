@@ -11,7 +11,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&display=swap">
 <link rel="stylesheet" href="vendor/maplibre-gl.css">
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="style.css?v=2">
 </head>
 <body>
 <div class="app">
@@ -77,10 +77,10 @@
     </section>
   </main>
 </div>
-<dialog id="photo"><button aria-label="Đóng" data-ic="x"></button><div id="photoBox"></div></dialog>
+<dialog id="photo" aria-label="Ảnh và video cửa hàng"><button id="photoClose" class="ctl" aria-label="Đóng" data-ic="x"></button><button id="photoPrev" class="ctl" aria-label="Ảnh trước"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button><button id="photoNext" class="ctl" aria-label="Ảnh sau"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button><div id="photoBox"></div><span id="photoNo" aria-live="polite"></span></dialog>
 <script src="config.js"></script>
 <script src="data/areas.js"></script>
 <script src="vendor/maplibre-gl.js"></script>
-<script src="app.js"></script>
+<script src="app.js?v=2"></script>
 </body>
 </html>
