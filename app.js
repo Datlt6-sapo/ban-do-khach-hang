@@ -48,7 +48,8 @@ function clean(p) {
   if (!area) return null; // ngoài 4 địa bàn
   const photos = (Array.isArray(p.photos) ? p.photos : []).map(httpUrl).filter(Boolean);
   const cat = String(p.category || 'Khác');
-  return { ...p, id: String(p.id), name: String(p.name), category: cat, kind: kind(cat), lat, lng, area, photos, hay: fold([p.name, p.trade, p.brand, p.product, p.address, p.description, cat, areaOf(area).name].join(' ')) };
+  const videos = (Array.isArray(p.videos) ? p.videos : []).filter(v => /^[\w-]{20,}$/.test(v));
+  return { ...p, videos, id: String(p.id), name: String(p.name), category: cat, kind: kind(cat), lat, lng, area, photos, hay: fold([p.name, p.trade, p.brand, p.product, p.address, p.description, cat, areaOf(area).name].join(' ')) };
 }
 async function load() {
   try {
@@ -110,7 +111,7 @@ function drawDetail(p) {
   <div class="addr">${ic('pin')}<span>${esc(p.address || 'Chưa có địa chỉ')}</span></div>
   <div class="acts"><a class="btn primary" target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&destination=${p.lat},${p.lng}">Chỉ đường</a><button class="btn ghost" id="dCopy">Sao chép địa chỉ</button></div>
   ${p.description ? `<p class="desc">${esc(p.description)}</p>` : ''}${site ? `<p><a class="link" href="${esc(site)}" target="_blank" rel="noopener nofollow">${esc(new URL(site).hostname)}</a></p>` : ''}
-  ${p.photos.length > 1 ? `<div class="gal">${p.photos.map((u, i) => `<button data-photo="${esc(u)}" aria-label="Xem ảnh ${i + 1}"><img src="${esc(u)}" alt="" loading="lazy" referrerpolicy="no-referrer"></button>`).join('')}</div>` : ''}</div>`;
+  ${p.photos.length > 1 || p.videos.length ? `<div class="gal">${p.videos.map((v, i) => `<button class="vid" data-video="${esc(v)}" aria-label="Phát video ${i + 1}"><img src="https://drive.google.com/thumbnail?id=${esc(v)}&sz=w400" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()"></button>`).join('')}${p.photos.map((u, i) => `<button data-photo="${esc(u)}" aria-label="Xem ảnh ${i + 1}"><img src="${esc(u.replace('&sz=w1200', '&sz=w400'))}" alt="" loading="lazy" referrerpolicy="no-referrer"></button>`).join('')}</div>` : ''}</div>`;
   const cover = el.querySelector('img.cover'); if (cover) cover.onerror = () => { const n = document.createElement('div'); n.className = 'cover none'; n.innerHTML = ic(p.kind); cover.replaceWith(n); };
   $('dClose').onclick = () => { state.sel = null; render(); };
   $('dCopy').onclick = async e => { const b = e.currentTarget; try { await navigator.clipboard.writeText(p.address || `${p.lat}, ${p.lng}`); b.textContent = 'Đã sao chép'; } catch { b.textContent = 'Không sao chép được'; } setTimeout(() => { b.textContent = 'Sao chép địa chỉ'; }, 1800); };
@@ -208,14 +209,22 @@ $('bFull').onclick = () => setFull(!document.body.classList.contains('full'));
 
 /* ---------- sự kiện chung ---------- */
 document.addEventListener('click', e => {
-  const t = e.target.closest('[data-area],[data-cat],[data-view],[data-id].row,[data-photo]'); if (!t) return;
-  if (t.dataset.photo) { $('photo').querySelector('img').src = t.dataset.photo; $('photo').showModal(); }
+  const t = e.target.closest('[data-area],[data-cat],[data-view],[data-id].row,[data-photo],[data-video]'); if (!t) return;
+  if (t.dataset.photo || t.dataset.video) {
+    const m = document.createElement(t.dataset.photo ? 'img' : 'iframe');
+    if (t.dataset.photo) m.alt = ''; else { m.allow = 'autoplay; fullscreen'; m.allowFullscreen = true; m.title = 'Video cửa hàng'; m.credentialless = true; } // không dùng phiên Google của người xem: phiên hết hạn làm trình phát báo lỗi
+    m.src = t.dataset.photo || `https://drive.google.com/file/d/${t.dataset.video}/preview`; $('photoBox').replaceChildren(m); $('photo').showModal();
+    if (t.dataset.video) {
+      const p = document.createElement('p'); p.append('Video mới tải lên cần vài phút mới xem được. ', Object.assign(document.createElement('a'), { textContent: 'Mở trên Google Drive', href: `https://drive.google.com/file/d/${t.dataset.video}/view`, target: '_blank', rel: 'noopener' })); $('photoBox').append(p);
+    }
+  }
   else if ('area' in t.dataset) setArea(t.dataset.area);
   else if ('cat' in t.dataset) { state.cat = t.dataset.cat; render(); }
   else if (t.dataset.view) { state.view = t.dataset.view; setFull(false); render(); scrollTo(0, 0); }
   else select(t.dataset.id);
 });
 $('photo').onclick = () => $('photo').close();
+$('photo').onclose = () => $('photoBox').replaceChildren(); // dừng video khi đóng
 $('q').oninput = e => { state.q = e.target.value; render(); };
 addEventListener('keydown', e => {
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); if (state.view === 'admin') { state.view = 'map'; render(); } $('q').focus(); }

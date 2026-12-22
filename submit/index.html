@@ -16,7 +16,8 @@ fieldset{border:0;padding:0;margin:0 0 26px;display:grid;grid-template-columns:1
 label{display:grid;gap:6px;font-weight:600;font-size:13px;align-content:start}.w{grid-column:1/-1}label small,.hint{font-weight:400;color:var(--mut);font-size:12.5px}
 input,select,textarea{width:100%;border:1px solid #d3dde4;border-radius:10px;background:#fff;padding:11px 12px;font:inherit;font-size:16px;font-weight:400;color:var(--ink);min-height:46px}textarea{min-height:90px;resize:vertical}
 input:focus,select:focus,textarea:focus{outline:0;border-color:#35b99a;box-shadow:0 0 0 3px #35b99a2e}
-.trap{position:absolute;left:-9999px}.thumbs{display:flex;gap:9px;flex-wrap:wrap}.thumbs img{width:88px;height:88px;object-fit:cover;border-radius:10px;display:block}
+.trap{position:absolute;left:-9999px}.thumbs{display:flex;gap:9px;flex-wrap:wrap}.thumbs:empty{display:none}.th{position:relative;width:88px;height:88px;border-radius:10px;overflow:hidden;background:var(--navy);color:#fff;display:grid;place-items:center;text-align:center;font-size:12px;font-weight:600}.th img{width:100%;height:100%;object-fit:cover;display:block}.th button{position:absolute;top:3px;right:3px;width:28px;height:28px;border-radius:50%;background:#fff;color:var(--ink);font-size:17px;line-height:1;box-shadow:0 1px 5px #0005}
+progress{width:100%;height:10px;accent-color:var(--green)}.prog{margin:0 0 14px}.prog p{margin:0 0 6px}
 .msg{padding:12px 14px;border-radius:10px;margin:0 0 14px;background:#fff0f0;color:#9c2f37}.msg.info{background:#fff5dc;color:#6d5310}
 .send{width:100%;padding:15px;font-size:15px}.send:disabled{opacity:.5;cursor:not-allowed}.done{text-align:center;padding:44px 24px}.done h2{margin:0 0 8px}.done p{color:var(--mut)}
 @media(max-width:600px){fieldset{grid-template-columns:1fr}form{padding:19px 16px}}
@@ -42,22 +43,24 @@ input:focus,select:focus,textarea:focus{outline:0;border-color:#35b99a;box-shado
       <label class="w">Link Google Maps<input name="maps_url" type="url" maxlength="450" inputmode="url" placeholder="https://maps.app.goo.gl/..."><small>Cần ít nhất địa chỉ, link Google Maps hoặc vị trí hiện tại.</small></label>
       <div class="w"><button type="button" class="btn ghost" id="gps">Lấy vị trí hiện tại</button> <span class="hint" id="gpsMsg" role="status">Dùng khi bạn đang đứng tại cửa hàng.</span></div>
     </fieldset>
-    <fieldset><legend>Ảnh và ghi chú</legend>
-      <label class="w">Ảnh cửa hàng<input type="file" id="photos" multiple accept="image/*"><small>Tối đa 4 ảnh. Ảnh đầu tiên làm ảnh bìa.</small></label>
+    <fieldset><legend>Ảnh, video và ghi chú</legend>
+      <label class="w">Ảnh và video cửa hàng<input type="file" id="photos" multiple accept="image/*,video/*"><small>Tối đa 20 ảnh và 3 video, mỗi video dưới 200 MB. Có thể chọn nhiều lần. Ảnh đầu tiên làm ảnh bìa.</small></label>
       <div class="thumbs w" id="thumbs"></div>
       <label class="w">Ghi chú cho người duyệt<textarea name="note" maxlength="400"></textarea><small>Không hiện công khai. Không ghi số điện thoại cá nhân của khách.</small></label>
       <label class="trap" aria-hidden="true">Để trống<input name="website_trap" tabindex="-1" autocomplete="off"></label>
     </fieldset>
     <p class="msg" id="msg" role="alert" hidden></p>
+    <div class="prog" id="prog" hidden><p id="progText" role="status"></p><progress id="progBar" max="1" value="0"></progress></div>
     <button class="btn primary send" id="send">Gửi chờ duyệt</button>
   </form>
-  <section class="done" id="done" hidden tabindex="-1"><h2>Đã gửi, đang chờ duyệt</h2><p id="doneText"></p><button class="btn primary" id="again">Gửi thêm khách hàng</button></section>
+  <section class="done" id="done" hidden tabindex="-1"><h2>Đã gửi, đang chờ duyệt</h2><p id="doneText"></p><p class="msg" id="failText" hidden></p><button class="btn ghost" id="retry" hidden>Tải lại tệp bị lỗi</button> <button class="btn primary" id="again">Gửi thêm khách hàng</button></section>
 </main>
 <script src="../config.js"></script><script src="../data/areas.js"></script><script src="../data/trades.js"></script>
 <script>
 'use strict';
 const API = window.SAPO_CONFIG.API_URL, $ = id => document.getElementById(id), f = $('f'), started = Date.now();
-let gps = null, photos = [];
+const MAX = { photo: 20, video: 3 }, MB = 1048576, CHUNK = 6 * MB;
+let gps = null, media = [], session = null, busy = false;
 const areas = window.SAPO_AREAS.features.map(a => a.properties), want = new URLSearchParams(location.search).get('tinh');
 areas.forEach(a => f.province.add(new Option(a.name, a.name, false, a.id === want)));
 const OTHER = '__khac', trade = f.elements.trade, other = f.elements.trade_other;
@@ -83,25 +86,87 @@ async function shrink(file) {
   const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(b, 0, 0, c.width, c.height); b.close();
   return c.toDataURL('image/jpeg', .82);
 }
+function videoMime(x) { return { mp4: 'video/mp4', mov: 'video/quicktime', m4v: 'video/x-m4v', webm: 'video/webm', '3gp': 'video/3gpp' }[x.name.split('.').pop().toLowerCase()] || x.type; }
+function drawMedia() {
+  $('thumbs').replaceChildren(...media.map(m => {
+    const d = document.createElement('div'); d.className = 'th';
+    if (m.kind === 'photo') d.append(Object.assign(new Image(), { src: m.data, alt: 'Ảnh đã chọn' })); else d.textContent = `Video ${Math.max(1, Math.round(m.file.size / MB))} MB`;
+    const x = document.createElement('button'); x.type = 'button'; x.textContent = '×'; x.setAttribute('aria-label', m.kind === 'photo' ? 'Bỏ ảnh này' : 'Bỏ video này');
+    x.onclick = () => { if (busy) return; media = media.filter(o => o !== m); drawMedia(); }; d.append(x); return d;
+  }));
+}
 $('photos').onchange = async e => {
-  const files = [...e.target.files]; say(files.length > 4 ? 'Chỉ lấy 4 ảnh đầu tiên.' : '', true); $('send').disabled = true; photos = [];
-  try { for (const x of files.slice(0, 4)) photos.push(await shrink(x)); } catch (x) { say(x.message); }
-  $('thumbs').replaceChildren(...photos.map(p => Object.assign(new Image(), { src: p, alt: '' }))); $('send').disabled = !API; if (!API) say('Form chưa hoạt động: web chưa được nối với Google Sheet.', true);
+  const files = [...e.target.files], errs = new Set(); e.target.value = ''; $('send').disabled = true; say(files.length ? 'Đang chuẩn bị tệp...' : '', true);
+  for (const x of files) {
+    const kind = x.type.startsWith('video/') || /\.(mp4|mov|m4v|webm|3gp)$/i.test(x.name) ? 'video' : 'photo';
+    if (media.filter(m => m.kind === kind).length >= MAX[kind]) { errs.add(kind === 'photo' ? 'Chỉ nhận tối đa 20 ảnh.' : 'Chỉ nhận tối đa 3 video.'); continue; }
+    if (kind === 'video') { if (x.size > 200 * MB) errs.add(`Video "${x.name}" nặng hơn 200 MB. Hãy cắt ngắn rồi chọn lại.`); else media.push({ kind, file: x }); }
+    else try { media.push({ kind, data: await shrink(x) }); } catch (r) { errs.add(r.message); }
+    drawMedia();
+  }
+  say([...errs].join(' ')); $('send').disabled = !API; if (!API) say('Form chưa hoạt động: web chưa được nối với Google Sheet.', true);
 };
+// text/plain để trình duyệt không gửi preflight (Apps Script không hỗ trợ OPTIONS)
+async function post(body) {
+  const r = await fetch(API, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(body) }), o = await r.json();
+  if (!o.ok) throw Object.assign(Error(o.error), { fatal: o.fatal, server: true }); return o;
+}
+async function again3(fn) { for (let i = 0; ; i++) try { return await fn(); } catch (x) { if (x.fatal || i >= 3) throw x; await new Promise(r => setTimeout(r, 1500 * 2 ** i)); } }
+const b64 = blob => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result.split(',')[1]); r.onerror = () => no(Object.assign(Error('Không đọc được video từ máy.'), { fatal: true })); r.readAsDataURL(blob); });
+async function sendVideo(m, tick) {
+  m.up ||= (await again3(() => post({ ...session, action: 'video', size: m.file.size, mime: videoMime(m.file) }))).upload;
+  m.next ||= 0;
+  for (;;) {
+    const data = await b64(m.file.slice(m.next, m.next + CHUNK));
+    const o = await again3(() => post({ ...session, action: 'chunk', upload: m.up, start: m.next, data }));
+    m.next = o.next; tick(m.next / m.file.size); if (o.done) return;
+  }
+}
+async function sendMedia() {
+  const list = media.filter(m => !m.sent), errs = new Set(), size = m => m.kind === 'video' ? m.file.size : m.data.length * .75 + MB, total = list.reduce((s, m) => s + size(m), 0);
+  let past = 0, lock, k = 0;
+  if (!list.length) return errs;
+  busy = true; $('prog').hidden = false; $('progBar').value = 0;
+  try { lock = await navigator.wakeLock?.request('screen'); } catch {}
+  const show = (label, bytes) => { const all = (past + bytes) / total; $('progBar').value = all; $('progText').textContent = `Đang tải ${label}, tổng ${Math.round(all * 100)}%. Đừng đóng trang này.`; };
+  const fail = x => errs.add(x.server || x.fatal ? x.message : 'Mất kết nối mạng.');
+  const pics = list.filter(m => m.kind === 'photo'), vids = list.filter(m => m.kind === 'video');
+  for (let i = 0; i < pics.length;) {
+    const part = pics.slice(i, i + 5), from = media.filter(m => m.kind === 'photo' && m.sent).length;
+    show(`ảnh ${i + 1}–${i + part.length}/${pics.length}`, 0);
+    try {
+      const o = await again3(() => post({ ...session, action: 'photos', from, list: part.map(m => m.data) })), got = Math.max(1, Math.min(part.length, o.next - from));
+      part.slice(0, got).forEach(m => { m.sent = true; past += size(m); }); i += got;
+    } catch (x) { fail(x); break; }
+  }
+  past = pics.reduce((s, m) => s + size(m), 0);
+  for (const m of vids) {
+    const tick = p => show(`video ${k}/${vids.length}`, size(m) * p); k++; tick((m.next || 0) / m.file.size);
+    try { await sendVideo(m, tick); m.sent = true; } catch (x) { fail(x); if (x.fatal) m.up = m.next = null; }
+    past += size(m);
+  }
+  busy = false; $('prog').hidden = true; lock?.release().catch(() => {}); return errs;
+}
+function finish(errs) {
+  const bad = media.filter(m => !m.sent).length, ok = media.length - bad;
+  $('doneText').textContent = `Mã hồ sơ: ${session.id}${ok ? `. Đã tải ${ok} ảnh/video.` : ''}`;
+  $('failText').hidden = $('retry').hidden = !bad; $('failText').textContent = `Thông tin cửa hàng đã lưu, nhưng ${bad} tệp chưa tải được. ${[...errs].join(' ')}`;
+  f.hidden = true; $('done').hidden = false; $('done').focus();
+}
+addEventListener('beforeunload', e => { if (busy) e.preventDefault(); });
+$('retry').onclick = async () => { $('retry').disabled = true; $('done').prepend($('prog')); const errs = await sendMedia(); f.insertBefore($('prog'), $('send')); $('retry').disabled = false; finish(errs); };
 f.onsubmit = async e => {
-  e.preventDefault(); const d = Object.fromEntries(new FormData(f)); say('');
+  e.preventDefault(); if (busy) return; const d = Object.fromEntries(new FormData(f)); say('');
   if (d.trade === OTHER) d.trade = d.trade_other.trim(); delete d.trade_other;
   if (!gps && d.address.trim().length < 6 && !d.maps_url.trim()) return say('Cần địa chỉ, link Google Maps hoặc vị trí hiện tại.');
-  $('send').disabled = true; $('send').textContent = photos.length ? 'Đang gửi kèm ảnh...' : 'Đang gửi...';
+  $('send').disabled = true; $('send').textContent = 'Đang gửi...';
   try {
-    // text/plain để trình duyệt không gửi preflight (Apps Script không hỗ trợ OPTIONS)
-    const r = await fetch(API, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ ...d, ...gps, photos, elapsed: Date.now() - started }) });
-    const o = await r.json(); if (!o.ok) throw Error(o.error);
-    $('doneText').textContent = `Mã hồ sơ: ${o.id}`; f.hidden = true; $('done').hidden = false; $('done').focus();
-  } catch (x) { say(x instanceof TypeError || x instanceof SyntaxError ? 'Không gửi được. Kiểm tra mạng rồi thử lại, thông tin bạn nhập vẫn còn.' : x.message); }
+    const o = await post({ ...d, ...gps, elapsed: Date.now() - started }); session = { id: o.id, token: o.token };
+    finish(await sendMedia());
+  } catch (x) { say(x.server ? x.message : 'Không gửi được. Kiểm tra mạng rồi thử lại, thông tin bạn nhập vẫn còn.'); }
   finally { $('send').disabled = false; $('send').textContent = 'Gửi chờ duyệt'; }
 };
-$('again').onclick = () => { const p = f.province.value; f.reset(); f.province.value = p; syncTrades(); gps = null; photos = []; $('thumbs').replaceChildren(); $('gpsMsg').textContent = 'Dùng khi bạn đang đứng tại cửa hàng.'; $('done').hidden = true; f.hidden = false; f.elements.name.focus(); };
+$('again').onclick = () => { const p = f.province.value; f.reset(); f.province.value = p; syncTrades(); gps = null; media = []; session = null; drawMedia(); $('gpsMsg').textContent = 'Dùng khi bạn đang đứng tại cửa hàng.'; $('done').hidden = true; f.hidden = false; f.elements.name.focus(); };
 </script>
 </body>
 </html>
