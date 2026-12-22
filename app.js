@@ -22,7 +22,7 @@ const P = {
 const ic = n => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.900" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${P[n]}</svg>`;
 const kind = c => { const f = fold(c); return f.startsWith('fnb') || f.includes('an uong') ? 'fnb' : f.startsWith('ban le') ? 'retail' : f.startsWith('dich vu') ? 'service' : 'other'; };
 
-const state = { places: [], view: 'map', area: AREAS.some(a => a.properties.id === params.get('tinh')) ? params.get('tinh') : '', cat: '', q: '', sel: null, origin: null, status: 'loading' };
+const state = { places: [], view: 'map', area: AREAS.some(a => a.properties.id === params.get('tinh')) ? params.get('tinh') : '', cat: '', q: (params.get('tim') || '').slice(0, 60), sel: null, origin: null, status: 'loading' };
 let map, ready = false, markers = new Map(), originMarker;
 
 /* ---------- địa lý ---------- */
@@ -49,7 +49,7 @@ function clean(p) {
   const photos = (Array.isArray(p.photos) ? p.photos : []).map(httpUrl).filter(Boolean);
   const cat = String(p.category || 'Khác');
   const videos = (Array.isArray(p.videos) ? p.videos : []).filter(v => /^[\w-]{20,}$/.test(v));
-  return { ...p, videos, id: String(p.id), name: String(p.name), category: cat, kind: kind(cat), lat, lng, area, photos, hay: fold([p.name, p.trade, p.brand, p.product, p.address, p.description, cat, areaOf(area).name].join(' ')) };
+  return { ...p, videos, id: String(p.id), name: String(p.name), category: cat, kind: kind(cat), lat, lng, area, photos, hay: fold([p.name, p.trade, p.brand, p.product, p.address, p.description, p.before, cat, areaOf(area).name].join(' ')) };
 }
 async function load() {
   try {
@@ -110,6 +110,7 @@ function drawDetail(p) {
   <div class="tags">${[p.category, p.trade, p.product, p.brand, areaOf(p.area).name].filter(Boolean).map(t => `<span>${esc(t)}</span>`).join('')}</div>
   <div class="addr">${ic('pin')}<span>${esc(p.address || 'Chưa có địa chỉ')}</span></div>
   <div class="acts"><a class="btn primary" target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&destination=${p.lat},${p.lng}">Chỉ đường</a><button class="btn ghost" id="dCopy">Sao chép địa chỉ</button></div>
+  ${p.quote ? `<figure class="quote"><blockquote>${esc(p.quote)}</blockquote><figcaption>${esc(p.name)}</figcaption></figure>` : ''}${p.before ? `<p class="before">Trước đây dùng: <b>${esc(p.before)}</b></p>` : ''}
   ${p.description ? `<p class="desc">${esc(p.description)}</p>` : ''}${site ? `<p><a class="link" href="${esc(site)}" target="_blank" rel="noopener nofollow">${esc(new URL(site).hostname)}</a></p>` : ''}
   ${p.photos.length > 1 || p.videos.length ? `<div class="gal">${p.videos.map((v, i) => `<button class="vid" data-video="${esc(v)}" aria-label="Phát video ${i + 1}"><img src="https://drive.google.com/thumbnail?id=${esc(v)}&sz=w400" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()"></button>`).join('')}${p.photos.map((u, i) => `<button data-photo="${esc(u)}" aria-label="Xem ảnh ${i + 1}"><img src="${esc(u.replace('&sz=w1200', '&sz=w400'))}" alt="" loading="lazy" referrerpolicy="no-referrer"></button>`).join('')}</div>` : ''}</div>`;
   const cover = el.querySelector('img.cover'); if (cover) cover.onerror = () => { const n = document.createElement('div'); n.className = 'cover none'; n.innerHTML = ic(p.kind); cover.replaceWith(n); };
@@ -249,10 +250,60 @@ $('photoPrev').onclick = () => goMedia(-1); $('photoNext').onclick = () => goMed
 box.onclick = e => { if (e.target.closest('.play')) playVideo(cur); else if (e.target.className === 'slide') $('photo').close(); };
 $('photo').onkeydown = e => { const n = { ArrowLeft: -1, ArrowRight: 1 }[e.key]; if (n) { e.preventDefault(); goMedia(n); } };
 $('photo').onclose = () => { box.replaceChildren(); media = []; cur = -1; }; // dừng video khi đóng
+/* ---------- khách cùng ngành gần quán đang gặp ---------- */
+const lower1 = s => s === 'FnB' ? 'ăn uống' : s.charAt(0).toLowerCase() + s.slice(1);
+let peer = null;
+function openPeer() {
+  const el = $('peerTrade'), old = el.value, count = {}, groups = Object.fromEntries(Object.entries(window.SAPO_TRADES).map(([c, l]) => [c, [...l]]));
+  for (const p of state.places) if (p.trade) { count[p.trade] = (count[p.trade] || 0) + 1; const g = groups[p.category] ||= []; if (!g.includes(p.trade)) g.push(p.trade); }
+  el.replaceChildren(new Option('Chọn ngành nghề', ''), ...Object.entries(groups).map(([c, l]) => { const g = document.createElement('optgroup'); g.label = c; g.append(...l.map(t => { const o = new Option(count[t] ? `${t} (${count[t]})` : t, t); o.dataset.cat = c; return o; })); return g; }));
+  el.value = old; $('peerMsg').textContent = ''; $('peer').showModal();
+}
+const gpsNow = () => new Promise((ok, no) => navigator.geolocation ? navigator.geolocation.getCurrentPosition(p => ok({ lat: p.coords.latitude, lng: p.coords.longitude }), () => no(Error('Không lấy được vị trí. Hãy cho phép định vị hoặc nhập địa chỉ quán.')), { enableHighAccuracy: true, timeout: 12000 }) : no(Error('Trình duyệt không hỗ trợ định vị. Hãy nhập địa chỉ quán.')));
+function findPeers(origin, trade, cat) {
+  const near = l => l.map(p => ({ ...p, dist: km(origin, p) })).sort((a, b) => a.dist - b.dist);
+  const exact = near(state.places.filter(p => p.trade === trade)), list = exact.length || cat === 'Khác' ? exact : near(state.places.filter(p => p.category === cat));
+  // Chỉ nói "gần" khi thật sự trong 10 km; lấy vòng nhỏ nhất đủ 3 khách.
+  const within = r => list.filter(p => p.dist <= r).length, max = within(10), radius = max ? [1, 2, 3, 5, 10].find(r => within(r) >= Math.min(3, max)) : 0;
+  return { origin, trade, cat, exact: !!exact.length, list, radius, n: radius ? within(radius) : 0 };
+}
+function peerMessage(r) {
+  const job = lower1(r.exact ? r.trade : r.cat), top = r.list.slice(0, r.radius ? Math.min(3, r.n) : 3), said = r.list.slice(0, 5).find(p => p.quote);
+  const u = new URL('./', location.href), ids = new Set(top.map(p => p.area)); if (ids.size === 1) u.searchParams.set('tinh', [...ids][0]); u.searchParams.set('tim', fold(r.exact ? r.trade : r.cat));
+  return [`Dạ, em gửi anh/chị ${r.radius ? `các khách ngành ${job} gần mình` : `vài khách ngành ${job}`} đang dùng Sapo:`,
+    ...top.map((p, i) => `${i + 1}. ${p.name}${p.address ? ` - ${p.address.replace(/,\s*Việt Nam\s*$/i, '')}` : ''} (cách khoảng ${p.dist < 1 ? Math.max(50, Math.round(p.dist * 20) * 50) + ' m' : kmText(p.dist)})`),
+    ...(said ? ['', `${said.name} chia sẻ: “${said.quote}”`] : []), '', `Anh/chị xem hình ảnh tại đây: ${u}`].join('\n');
+}
+function drawPeers(r) {
+  peer = r; $('peerOut').hidden = !r.list.length; if (!r.list.length) { $('peerMsg').textContent = `Chưa có khách ngành ${lower1(r.trade)} nào trên bản đồ.`; return; }
+  const job = lower1(r.exact ? r.trade : r.cat);
+  $('peerMsg').textContent = r.exact ? '' : `Chưa có khách ngành ${lower1(r.trade)}. Đây là các khách ${job} gần nhất.`;
+  $('peerSum').textContent = r.radius ? `${r.n} khách ngành ${job} trong ${r.radius} km` : `Chưa có khách ngành ${job} nào trong 10 km. Gần nhất:`;
+  $('peerRows').innerHTML = r.list.slice(0, 5).map(p => `<button type="button" class="row c-${p.kind}" data-peer="${esc(p.id)}">${p.photos[0] ? `<img class="row-ph" src="${esc(p.photos[0].replace('&sz=w1200', '&sz=w400'))}" alt="" referrerpolicy="no-referrer">` : `<span class="row-ic">${ic(p.kind)}</span>`}<div><b>${esc(p.name)}</b><p>${esc(p.address || areaOf(p.area).name)}</p><small>Cách ${kmText(p.dist)}</small>${p.quote ? `<q>${esc(p.quote)}</q>` : ''}</div></button>`).join('');
+  $('peerText').value = peerMessage(r); $('peerShare').hidden = !navigator.share;
+  $('peerSum').scrollIntoView({ block: 'start', behavior: 'smooth' });
+}
+$('peerBtn').onclick = openPeer; $('peerClose').onclick = () => $('peer').close();
+$('peer').onclick = e => { if (e.target === $('peer')) return $('peer').close(); const b = e.target.closest('[data-peer]'); if (b) { $('peer').close(); showPeers(); select(b.dataset.peer); } };
+$('peerForm').onsubmit = async e => {
+  e.preventDefault(); const o = $('peerTrade').selectedOptions[0], s = $('peerQ').value.trim(), msg = $('peerMsg');
+  $('peerOut').hidden = true;
+  if (state.status !== 'ok') return void (msg.textContent = state.status === 'error' ? 'Không tải được dữ liệu. Hãy tải lại trang.' : 'Dữ liệu đang tải, thử lại sau vài giây.');
+  $('peerGo').disabled = true; msg.textContent = s ? 'Đang tìm địa chỉ...' : 'Đang lấy vị trí của bạn...';
+  try { const at = s ? await locate(s) : await gpsNow(); if (!areaAt(at.lng, at.lat)) throw Error('Vị trí này nằm ngoài 4 địa bàn.'); msg.textContent = ''; drawPeers(findPeers(at, o.value, o.dataset.cat)); }
+  catch (x) { msg.textContent = x instanceof TypeError ? 'Không kết nối được. Kiểm tra mạng rồi thử lại.' : x.message; }
+  finally { $('peerGo').disabled = false; }
+};
+// Đưa kết quả ra bản đồ: lọc đúng ngành và đặt vị trí quán đang gặp.
+function showPeers() { setArea(''); state.view = 'map'; state.cat = peer.exact ? '' : peer.cat; state.q = $('q').value = peer.exact ? peer.trade : ''; setOrigin(peer.origin); }
+$('peerMap').onclick = () => { $('peer').close(); showPeers(); $('mapbox').scrollIntoView({ block: 'center', behavior: 'smooth' }); };
+$('peerCopy').onclick = async e => { const b = e.currentTarget; try { await navigator.clipboard.writeText($('peerText').value); b.textContent = 'Đã sao chép'; } catch { $('peerText').select(); b.textContent = 'Giữ vào tin nhắn để chép'; } setTimeout(() => { b.textContent = 'Sao chép tin nhắn'; }, 1800); };
+$('peerShare').onclick = () => navigator.share({ text: $('peerText').value }).catch(() => {});
+$('q').value = state.q;
 $('q').oninput = e => { state.q = e.target.value; render(); };
 addEventListener('keydown', e => {
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); if (state.view === 'admin') { state.view = 'map'; render(); } $('q').focus(); }
-  if (e.key === 'Escape' && !$('photo').open) { if (state.sel) { state.sel = null; render(); } else setFull(false); }
+  if (e.key === 'Escape' && !$('photo').open && !$('peer').open) { if (state.sel) { state.sel = null; render(); } else setFull(false); }
 });
 document.querySelectorAll('[data-ic]').forEach(e => { e.innerHTML = ic(e.dataset.ic); });
 document.querySelectorAll('[data-team]').forEach(e => { e.textContent = CFG.TEAM; });

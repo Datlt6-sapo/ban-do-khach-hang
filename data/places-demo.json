@@ -13,7 +13,9 @@
    "brand": "",
    "description": "Dữ liệu mẫu để xem thử giao diện.",
    "photos": [],
-   "trade": "Cà phê"
+   "trade": "Cà phê",
+   "quote": "Trước ghi sổ tay hay sót, giờ tối về mở điện thoại là biết lãi lỗ.",
+   "before": "Ghi sổ tay"
   },
   {
    "id": "mau-2",
@@ -27,7 +29,9 @@
    "brand": "",
    "description": "Dữ liệu mẫu để xem thử giao diện.",
    "photos": [],
-   "trade": "Thời trang"
+   "trade": "Thời trang",
+   "quote": "",
+   "before": ""
   },
   {
    "id": "mau-3",
@@ -41,7 +45,9 @@
    "brand": "",
    "description": "Dữ liệu mẫu để xem thử giao diện.",
    "photos": [],
-   "trade": "Quán ăn, cơm, bún phở"
+   "trade": "Quán ăn, cơm, bún phở",
+   "quote": "",
+   "before": ""
   },
   {
    "id": "mau-4",
@@ -55,7 +61,9 @@
    "brand": "",
    "description": "Dữ liệu mẫu để xem thử giao diện.",
    "photos": [],
-   "trade": "Cà phê"
+   "trade": "Cà phê",
+   "quote": "",
+   "before": ""
   },
   {
    "id": "mau-5",
@@ -69,7 +77,9 @@
    "brand": "",
    "description": "Dữ liệu mẫu để xem thử giao diện.",
    "photos": [],
-   "trade": "Vật tư nông nghiệp"
+   "trade": "Vật tư nông nghiệp",
+   "quote": "",
+   "before": ""
   },
   {
    "id": "mau-6",
@@ -83,7 +93,9 @@
    "brand": "",
    "description": "Dữ liệu mẫu để xem thử giao diện.",
    "photos": [],
-   "trade": "Salon tóc, barber"
+   "trade": "Salon tóc, barber",
+   "quote": "",
+   "before": ""
   },
   {
    "id": "mau-7",
@@ -97,7 +109,9 @@
    "brand": "",
    "description": "Dữ liệu mẫu để xem thử giao diện.",
    "photos": [],
-   "trade": "Nhà hàng"
+   "trade": "Nhà hàng",
+   "quote": "",
+   "before": ""
   },
   {
    "id": "mau-8",
@@ -111,7 +125,9 @@
    "brand": "",
    "description": "Dữ liệu mẫu để xem thử giao diện.",
    "photos": [],
-   "trade": "Thời trang"
+   "trade": "Thời trang",
+   "quote": "",
+   "before": ""
   },
   {
    "id": "mau-9",
@@ -125,7 +141,9 @@
    "brand": "",
    "description": "Dữ liệu mẫu để xem thử giao diện.",
    "photos": [],
-   "trade": "Cà phê"
+   "trade": "Cà phê",
+   "quote": "",
+   "before": ""
   },
   {
    "id": "mau-10",
@@ -139,7 +157,9 @@
    "brand": "",
    "description": "Dữ liệu mẫu để xem thử giao diện.",
    "photos": [],
-   "trade": "Siêu thị mini"
+   "trade": "Siêu thị mini",
+   "quote": "",
+   "before": ""
   }
  ]
 }

@@ -7,7 +7,7 @@
 <link rel="icon" type="image/svg+xml" href="../favicon.svg">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&display=swap">
-<link rel="stylesheet" href="../style.css">
+<link rel="stylesheet" href="../style.css?v=3">
 <style>
 .bar{background:var(--navy);color:#fff;padding:15px max(18px,calc((100vw - 760px)/2));display:flex;justify-content:space-between;align-items:center}.bar b{font-size:18px;font-weight:800}.bar i{font-style:normal;color:#66dcb7}.bar a{font-weight:600;font-size:13px;padding:8px 0}
 .wrap{max-width:796px;margin:auto;padding:34px 18px 60px}.wrap>p{color:var(--mut);margin:7px 0 22px}
@@ -16,6 +16,7 @@ fieldset{border:0;padding:0;margin:0 0 26px;display:grid;grid-template-columns:1
 label{display:grid;gap:6px;font-weight:600;font-size:13px;align-content:start}.w{grid-column:1/-1}label small,.hint{font-weight:400;color:var(--mut);font-size:12.5px}
 input,select,textarea{width:100%;border:1px solid #d3dde4;border-radius:10px;background:#fff;padding:11px 12px;font:inherit;font-size:16px;font-weight:400;color:var(--ink);min-height:46px}textarea{min-height:90px;resize:vertical}
 input:focus,select:focus,textarea:focus{outline:0;border-color:#35b99a;box-shadow:0 0 0 3px #35b99a2e}
+.check{display:flex;align-items:center;gap:10px}.check input{width:22px;min-height:22px;height:22px;flex:none;accent-color:var(--green)}
 .trap{position:absolute;left:-9999px}.thumbs{display:flex;gap:9px;flex-wrap:wrap}.thumbs:empty{display:none}.th{position:relative;width:88px;height:88px;border-radius:10px;overflow:hidden;background:var(--navy);color:#fff;display:grid;place-items:center;text-align:center;font-size:12px;font-weight:600}.th img{width:100%;height:100%;object-fit:cover;display:block}.th button{position:absolute;top:3px;right:3px;width:28px;height:28px;border-radius:50%;background:#fff;color:var(--ink);font-size:17px;line-height:1;box-shadow:0 1px 5px #0005}
 progress{width:100%;height:10px;accent-color:var(--green)}.prog{margin:0 0 14px}.prog p{margin:0 0 6px}
 .msg{padding:12px 14px;border-radius:10px;margin:0 0 14px;background:#fff0f0;color:#9c2f37}.msg.info{background:#fff5dc;color:#6d5310}
@@ -42,6 +43,11 @@ progress{width:100%;height:10px;accent-color:var(--green)}.prog{margin:0 0 14px}
       <label class="w">Địa chỉ<input name="address" maxlength="240" placeholder="Số nhà, đường, phường/xã"></label>
       <label class="w">Link Google Maps<input name="maps_url" type="url" maxlength="450" inputmode="url" placeholder="https://maps.app.goo.gl/..."><small>Cần ít nhất địa chỉ, link Google Maps hoặc vị trí hiện tại.</small></label>
       <div class="w"><button type="button" class="btn ghost" id="gps">Lấy vị trí hiện tại</button> <span class="hint" id="gpsMsg" role="status">Dùng khi bạn đang đứng tại cửa hàng.</span></div>
+    </fieldset>
+    <fieldset><legend>Khách nói gì về Sapo</legend>
+      <label class="w">Lời khen của khách<textarea name="quote" maxlength="300" placeholder="Ví dụ: Trước ghi sổ tay hay sót, giờ tối về mở điện thoại là biết lãi lỗ."></textarea><small>Ghi đúng lời khách nói, 1–2 câu. Sẽ hiện công khai trên bản đồ.</small></label>
+      <label class="w">Trước đây khách dùng gì<input name="before" maxlength="80" placeholder="Ví dụ: Ghi sổ tay, phần mềm khác"></label>
+      <label class="w check" id="okBox" hidden><input type="checkbox" name="quote_ok" value="yes"><span>Khách đã đồng ý cho đăng công khai thông tin này *</span></label>
     </fieldset>
     <fieldset><legend>Ảnh, video và ghi chú</legend>
       <label class="w">Ảnh và video cửa hàng<input type="file" id="photos" multiple accept="image/*,video/*"><small>Tối đa 20 ảnh và 3 video, mỗi video dưới 200 MB. Có thể chọn nhiều lần. Ảnh đầu tiên làm ảnh bìa.</small></label>
@@ -70,6 +76,9 @@ function syncTrades() {
   trade.replaceChildren(new Option(list ? 'Chọn ngành nghề' : 'Chọn ngành hàng trước', ''), ...(list || []).map(t => new Option(t, t)), ...(list ? [new Option('Khác (tự ghi)', OTHER)] : []));
   trade.disabled = !list; syncOther();
 }
+const quote = f.elements.quote, before = f.elements.before, quoteOk = f.elements.quote_ok;
+const syncQuote = () => { const on = !!(quote.value.trim() || before.value.trim()); $('okBox').hidden = !on; quoteOk.required = on; if (!on) quoteOk.checked = false; };
+quote.oninput = before.oninput = syncQuote;
 f.category.onchange = syncTrades;
 trade.onchange = () => { syncOther(); if (trade.value === OTHER) other.focus(); };
 const say = (t, info) => { $('msg').hidden = !t; $('msg').textContent = t; $('msg').className = 'msg' + (info ? ' info' : ''); };
@@ -166,7 +175,7 @@ f.onsubmit = async e => {
   } catch (x) { say(x.server ? x.message : 'Không gửi được. Kiểm tra mạng rồi thử lại, thông tin bạn nhập vẫn còn.'); }
   finally { $('send').disabled = false; $('send').textContent = 'Gửi chờ duyệt'; }
 };
-$('again').onclick = () => { const p = f.province.value; f.reset(); f.province.value = p; syncTrades(); gps = null; media = []; session = null; drawMedia(); $('gpsMsg').textContent = 'Dùng khi bạn đang đứng tại cửa hàng.'; $('done').hidden = true; f.hidden = false; f.elements.name.focus(); };
+$('again').onclick = () => { const p = f.province.value; f.reset(); f.province.value = p; syncTrades(); syncQuote(); gps = null; media = []; session = null; drawMedia(); $('gpsMsg').textContent = 'Dùng khi bạn đang đứng tại cửa hàng.'; $('done').hidden = true; f.hidden = false; f.elements.name.focus(); };
 </script>
 </body>
 </html>
