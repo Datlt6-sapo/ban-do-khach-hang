@@ -48,7 +48,7 @@ function clean(p) {
   if (!area) return null; // ngoài 4 địa bàn
   const photos = (Array.isArray(p.photos) ? p.photos : []).map(httpUrl).filter(Boolean);
   const cat = String(p.category || 'Khác');
-  return { ...p, id: String(p.id), name: String(p.name), category: cat, kind: kind(cat), lat, lng, area, photos, hay: fold([p.name, p.brand, p.product, p.address, p.description, cat, areaOf(area).name].join(' ')) };
+  return { ...p, id: String(p.id), name: String(p.name), category: cat, kind: kind(cat), lat, lng, area, photos, hay: fold([p.name, p.trade, p.brand, p.product, p.address, p.description, cat, areaOf(area).name].join(' ')) };
 }
 async function load() {
   try {
@@ -94,7 +94,7 @@ function render() {
   $('count').textContent = status === 'ok' ? `${list.length} địa điểm` : '';
   $('rows').innerHTML = status === 'loading' ? '<div class="empty">Đang tải danh sách...</div>'
     : status === 'error' ? '<div class="empty" role="alert"><b>Không tải được dữ liệu</b>Kiểm tra mạng rồi tải lại trang.</div>'
-    : list.length ? list.map(p => `<button class="row c-${p.kind} ${p.id === state.sel ? 'on' : ''}" data-id="${esc(p.id)}"><span class="row-ic">${ic(p.kind)}</span><div><b>${esc(p.name)}</b><p>${esc(p.address || areaOf(p.area).name)}</p><small>${esc(p.category)}${p.dist != null ? ' · cách ' + kmText(p.dist) : ''}</small></div></button>`).join('')
+    : list.length ? list.map(p => `<button class="row c-${p.kind} ${p.id === state.sel ? 'on' : ''}" data-id="${esc(p.id)}"><span class="row-ic">${ic(p.kind)}</span><div><b>${esc(p.name)}</b><p>${esc(p.address || areaOf(p.area).name)}</p><small>${esc([p.category, p.trade].filter(Boolean).join(' · '))}${p.dist != null ? ' · cách ' + kmText(p.dist) : ''}</small></div></button>`).join('')
     : places.length && (state.q || state.cat) ? '<div class="empty"><b>Không có kết quả</b>Thử từ khóa khác hoặc bỏ bớt bộ lọc.</div>'
     : `<div class="empty"><b>Chưa có khách hàng ${A ? 'tại ' + A.name : 'nào'}</b>Thêm cửa hàng đầu tiên để hiện lên bản đồ.<br><a class="btn ghost" href="${$('addBtn').getAttribute('href')}">Thêm khách hàng</a></div>`;
   drawMarkers(list); drawDetail(list.find(p => p.id === state.sel)); paintArea();
@@ -106,7 +106,7 @@ function drawDetail(p) {
   const site = httpUrl(p.website);
   el.innerHTML = `${p.photos[0] ? `<img class="cover" src="${esc(p.photos[0])}" alt="Ảnh ${esc(p.name)}" referrerpolicy="no-referrer">` : `<div class="cover none">${ic(p.kind)}</div>`}
   <button class="close" id="dClose" aria-label="Đóng chi tiết">${ic('x')}</button><div class="detail-in"><h2>${esc(p.name)}</h2>
-  <div class="tags">${[p.category, p.product, p.brand, areaOf(p.area).name].filter(Boolean).map(t => `<span>${esc(t)}</span>`).join('')}</div>
+  <div class="tags">${[p.category, p.trade, p.product, p.brand, areaOf(p.area).name].filter(Boolean).map(t => `<span>${esc(t)}</span>`).join('')}</div>
   <div class="addr">${ic('pin')}<span>${esc(p.address || 'Chưa có địa chỉ')}</span></div>
   <div class="acts"><a class="btn primary" target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&destination=${p.lat},${p.lng}">Chỉ đường</a><button class="btn ghost" id="dCopy">Sao chép địa chỉ</button></div>
   ${p.description ? `<p class="desc">${esc(p.description)}</p>` : ''}${site ? `<p><a class="link" href="${esc(site)}" target="_blank" rel="noopener nofollow">${esc(new URL(site).hostname)}</a></p>` : ''}

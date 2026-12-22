@@ -31,7 +31,9 @@ input:focus,select:focus,textarea:focus{outline:0;border-color:#35b99a;box-shado
     <fieldset><legend>Cửa hàng</legend>
       <label class="w">Tên cửa hàng *<input name="name" required minlength="3" maxlength="120"></label>
       <label>Địa bàn *<select name="province" required><option value="">Chọn địa bàn</option></select><small>Theo tỉnh cũ, trước sáp nhập 7/2025.</small></label>
-      <label>Ngành hàng *<select name="category" required><option>FnB</option><option>Bán lẻ</option><option>Dịch vụ</option><option>Khác</option></select></label>
+      <label>Ngành hàng *<select name="category" required><option value="">Chọn ngành hàng</option><option>FnB</option><option>Bán lẻ</option><option>Dịch vụ</option><option>Khác</option></select></label>
+      <label class="w">Ngành nghề *<select name="trade" required disabled><option value="">Chọn ngành hàng trước</option></select></label>
+      <label class="w" id="otherTrade" hidden>Ghi rõ ngành nghề *<input name="trade_other" maxlength="60" minlength="2" disabled></label>
       <label>Thương hiệu<input name="brand" maxlength="80"></label>
       <label>Sản phẩm Sapo đang dùng<input name="product" maxlength="80" placeholder="Ví dụ: Sapo FnB"></label>
     </fieldset>
@@ -51,13 +53,22 @@ input:focus,select:focus,textarea:focus{outline:0;border-color:#35b99a;box-shado
   </form>
   <section class="done" id="done" hidden tabindex="-1"><h2>Đã gửi, đang chờ duyệt</h2><p id="doneText"></p><button class="btn primary" id="again">Gửi thêm khách hàng</button></section>
 </main>
-<script src="../config.js"></script><script src="../data/areas.js"></script>
+<script src="../config.js"></script><script src="../data/areas.js"></script><script src="../data/trades.js"></script>
 <script>
 'use strict';
 const API = window.SAPO_CONFIG.API_URL, $ = id => document.getElementById(id), f = $('f'), started = Date.now();
 let gps = null, photos = [];
 const areas = window.SAPO_AREAS.features.map(a => a.properties), want = new URLSearchParams(location.search).get('tinh');
 areas.forEach(a => f.province.add(new Option(a.name, a.name, false, a.id === want)));
+const OTHER = '__khac', trade = f.elements.trade, other = f.elements.trade_other;
+function syncOther() { const on = trade.value === OTHER; $('otherTrade').hidden = !on; other.disabled = !on; other.required = on; if (!on) other.value = ''; }
+function syncTrades() {
+  const list = window.SAPO_TRADES[f.category.value];
+  trade.replaceChildren(new Option(list ? 'Chọn ngành nghề' : 'Chọn ngành hàng trước', ''), ...(list || []).map(t => new Option(t, t)), ...(list ? [new Option('Khác (tự ghi)', OTHER)] : []));
+  trade.disabled = !list; syncOther();
+}
+f.category.onchange = syncTrades;
+trade.onchange = () => { syncOther(); if (trade.value === OTHER) other.focus(); };
 const say = (t, info) => { $('msg').hidden = !t; $('msg').textContent = t; $('msg').className = 'msg' + (info ? ' info' : ''); };
 if (!API) { say('Form chưa hoạt động: web chưa được nối với Google Sheet.', true); $('send').disabled = true; }
 $('gps').onclick = () => {
@@ -79,6 +90,7 @@ $('photos').onchange = async e => {
 };
 f.onsubmit = async e => {
   e.preventDefault(); const d = Object.fromEntries(new FormData(f)); say('');
+  if (d.trade === OTHER) d.trade = d.trade_other.trim(); delete d.trade_other;
   if (!gps && d.address.trim().length < 6 && !d.maps_url.trim()) return say('Cần địa chỉ, link Google Maps hoặc vị trí hiện tại.');
   $('send').disabled = true; $('send').textContent = photos.length ? 'Đang gửi kèm ảnh...' : 'Đang gửi...';
   try {
@@ -89,7 +101,7 @@ f.onsubmit = async e => {
   } catch (x) { say(x instanceof TypeError || x instanceof SyntaxError ? 'Không gửi được. Kiểm tra mạng rồi thử lại, thông tin bạn nhập vẫn còn.' : x.message); }
   finally { $('send').disabled = false; $('send').textContent = 'Gửi chờ duyệt'; }
 };
-$('again').onclick = () => { const p = f.province.value; f.reset(); f.province.value = p; gps = null; photos = []; $('thumbs').replaceChildren(); $('gpsMsg').textContent = 'Dùng khi bạn đang đứng tại cửa hàng.'; $('done').hidden = true; f.hidden = false; f.elements.name.focus(); };
+$('again').onclick = () => { const p = f.province.value; f.reset(); f.province.value = p; syncTrades(); gps = null; photos = []; $('thumbs').replaceChildren(); $('gpsMsg').textContent = 'Dùng khi bạn đang đứng tại cửa hàng.'; $('done').hidden = true; f.hidden = false; f.elements.name.focus(); };
 </script>
 </body>
 </html>
