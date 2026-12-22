@@ -16,19 +16,24 @@ fieldset{border:0;padding:0;margin:0 0 26px;display:grid;grid-template-columns:1
 label{display:grid;gap:6px;font-weight:600;font-size:13px;align-content:start}.w{grid-column:1/-1}label small,.hint{font-weight:400;color:var(--mut);font-size:12.5px}
 input,select,textarea{width:100%;border:1px solid #d3dde4;border-radius:10px;background:#fff;padding:11px 12px;font:inherit;font-size:16px;font-weight:400;color:var(--ink);min-height:46px}textarea{min-height:90px;resize:vertical}
 input:focus,select:focus,textarea:focus{outline:0;border-color:#35b99a;box-shadow:0 0 0 3px #35b99a2e}
+.mine{background:#fff;border:1px solid var(--line);border-radius:16px;padding:15px 20px;margin:0 0 18px}.mine summary{font-weight:700;cursor:pointer;padding:4px 0}.mine .hint{margin:4px 0 8px}
+.mi{display:flex;align-items:center;gap:8px 12px;flex-wrap:wrap;padding:11px 0;border-top:1px solid var(--line)}.mi>div{flex:1 1 180px;min-width:0}.mi b{display:block;line-height:1.4}.mi small{color:var(--mut)}.mi .btn{padding:10px 15px}.st{display:inline-block;margin-right:6px;font-weight:600;color:#7a5b0c}.st.ok{color:#0d6f5b}.st.no{color:#9c2f37}
+#editBar button{text-decoration:underline;font-weight:700;padding:4px}.done .acts2{display:flex;gap:9px;flex-wrap:wrap;justify-content:center}
 .check{display:flex;align-items:center;gap:10px}.check input{width:22px;min-height:22px;height:22px;flex:none;accent-color:var(--green)}
 .trap{position:absolute;left:-9999px}.thumbs{display:flex;gap:9px;flex-wrap:wrap}.thumbs:empty{display:none}.th{position:relative;width:88px;height:88px;border-radius:10px;overflow:hidden;background:var(--navy);color:#fff;display:grid;place-items:center;text-align:center;font-size:12px;font-weight:600}.th img{width:100%;height:100%;object-fit:cover;display:block}.th button{position:absolute;top:3px;right:3px;width:28px;height:28px;border-radius:50%;background:#fff;color:var(--ink);font-size:17px;line-height:1;box-shadow:0 1px 5px #0005}
 progress{width:100%;height:10px;accent-color:var(--green)}.prog{margin:0 0 14px}.prog p{margin:0 0 6px}
 .msg{padding:12px 14px;border-radius:10px;margin:0 0 14px;background:#fff0f0;color:#9c2f37}.msg.info{background:#fff5dc;color:#6d5310}
 .send{width:100%;padding:15px;font-size:15px}.send:disabled{opacity:.5;cursor:not-allowed}.done{text-align:center;padding:44px 24px}.done h2{margin:0 0 8px}.done p{color:var(--mut)}
-@media(max-width:600px){fieldset{grid-template-columns:1fr}form{padding:19px 16px}}
+@media(max-width:600px){.mi>div{flex-basis:100%}.mi .btn{flex:1}.done .acts2{flex-direction:column}fieldset{grid-template-columns:1fr}form{padding:19px 16px}}
 </style>
 </head>
 <body>
 <header class="bar"><b>SAPO<i>MAP</i></b><a href="../">← Quay lại bản đồ</a></header>
 <main class="wrap">
-  <h1>Thêm khách hàng</h1>
-  <p>Không cần đăng nhập. Địa điểm chỉ hiện trên bản đồ sau khi được duyệt.</p>
+  <h1 id="h1">Thêm khách hàng</h1>
+  <p id="lead">Không cần đăng nhập. Địa điểm chỉ hiện trên bản đồ sau khi được duyệt.</p>
+  <details class="mine" id="mine" hidden><summary>Khách bạn đã gửi (<span id="mineNo"></span>)</summary><p class="hint">Sửa thông tin, thêm hoặc bỏ ảnh. Danh sách này chỉ có trên máy bạn dùng để gửi.</p><div id="mineRows"></div></details>
+  <p class="msg info" id="editBar" hidden><span id="editText"></span> <button type="button" id="editStop">Hủy sửa</button></p>
   <form id="f">
     <fieldset><legend>Cửa hàng</legend>
       <label class="w">Tên cửa hàng *<input name="name" required minlength="3" maxlength="120"></label>
@@ -59,14 +64,14 @@ progress{width:100%;height:10px;accent-color:var(--green)}.prog{margin:0 0 14px}
     <div class="prog" id="prog" hidden><p id="progText" role="status"></p><progress id="progBar" max="1" value="0"></progress></div>
     <button class="btn primary send" id="send">Gửi chờ duyệt</button>
   </form>
-  <section class="done" id="done" hidden tabindex="-1"><h2>Đã gửi, đang chờ duyệt</h2><p id="doneText"></p><p class="msg" id="failText" hidden></p><button class="btn ghost" id="retry" hidden>Tải lại tệp bị lỗi</button> <button class="btn primary" id="again">Gửi thêm khách hàng</button></section>
+  <section class="done" id="done" hidden tabindex="-1"><h2 id="doneH">Đã gửi, đang chờ duyệt</h2><p id="doneText"></p><p class="msg" id="failText" hidden></p><button class="btn ghost" id="retry" hidden>Tải lại tệp bị lỗi</button> <div class="acts2"><button class="btn ghost" id="fix">Sửa lại, thêm ảnh</button><button class="btn ghost" id="link">Sao chép link sửa</button><button class="btn primary" id="again">Gửi thêm khách hàng</button></div></section>
 </main>
 <script src="../config.js"></script><script src="../data/areas.js"></script><script src="../data/trades.js"></script>
 <script>
 'use strict';
 const API = window.SAPO_CONFIG.API_URL, $ = id => document.getElementById(id), f = $('f'), started = Date.now();
 const MAX = { photo: 20, video: 3 }, MB = 1048576, CHUNK = 6 * MB;
-let gps = null, media = [], session = null, busy = false;
+let gps = null, media = [], session = null, busy = false, editing = null, drop = [];
 const areas = window.SAPO_AREAS.features.map(a => a.properties), want = new URLSearchParams(location.search).get('tinh');
 areas.forEach(a => f.province.add(new Option(a.name, a.name, false, a.id === want)));
 const OTHER = '__khac', trade = f.elements.trade, other = f.elements.trade_other;
@@ -99,9 +104,9 @@ function videoMime(x) { return { mp4: 'video/mp4', mov: 'video/quicktime', m4v: 
 function drawMedia() {
   $('thumbs').replaceChildren(...media.map(m => {
     const d = document.createElement('div'); d.className = 'th';
-    if (m.kind === 'photo') d.append(Object.assign(new Image(), { src: m.data, alt: 'Ảnh đã chọn' })); else d.textContent = `Video ${Math.max(1, Math.round(m.file.size / MB))} MB`;
+    if (m.data) d.append(Object.assign(new Image(), { src: m.data, alt: m.kind === 'photo' ? 'Ảnh đã chọn' : 'Video đã gửi' })); else d.textContent = m.old ? (m.kind === 'photo' ? 'Ảnh đã gửi' : 'Video đã gửi') : `Video ${Math.max(1, Math.round(m.file.size / MB))} MB`;
     const x = document.createElement('button'); x.type = 'button'; x.textContent = '×'; x.setAttribute('aria-label', m.kind === 'photo' ? 'Bỏ ảnh này' : 'Bỏ video này');
-    x.onclick = () => { if (busy) return; media = media.filter(o => o !== m); drawMedia(); }; d.append(x); return d;
+    x.onclick = () => { if (busy) return; media = media.filter(o => o !== m); if (m.old) drop.push(m.old); drawMedia(); }; d.append(x); return d;
   }));
 }
 $('photos').onchange = async e => {
@@ -141,7 +146,7 @@ async function sendMedia() {
   const fail = x => errs.add(x.server || x.fatal ? x.message : 'Mất kết nối mạng.');
   const pics = list.filter(m => m.kind === 'photo'), vids = list.filter(m => m.kind === 'video');
   for (let i = 0; i < pics.length;) {
-    const part = pics.slice(i, i + 5), from = media.filter(m => m.kind === 'photo' && m.sent).length;
+    const part = pics.slice(i, i + 5), from = (session.photos || 0) + media.filter(m => m.kind === 'photo' && m.sent && !m.old).length;
     show(`ảnh ${i + 1}–${i + part.length}/${pics.length}`, 0);
     try {
       const o = await again3(() => post({ ...session, action: 'photos', from, list: part.map(m => m.data) })), got = Math.max(1, Math.min(part.length, o.next - from));
@@ -157,7 +162,8 @@ async function sendMedia() {
   busy = false; $('prog').hidden = true; lock?.release().catch(() => {}); return errs;
 }
 function finish(errs) {
-  const bad = media.filter(m => !m.sent).length, ok = media.length - bad;
+  const fresh = media.filter(m => !m.old), bad = fresh.filter(m => !m.sent).length, ok = fresh.length - bad;
+  $('doneH').textContent = editing ? 'Đã lưu thay đổi, đang chờ duyệt' : 'Đã gửi, đang chờ duyệt'; $('editBar').hidden = true;
   $('doneText').textContent = `Mã hồ sơ: ${session.id}${ok ? `. Đã tải ${ok} ảnh/video.` : ''}`;
   $('failText').hidden = $('retry').hidden = !bad; $('failText').textContent = `Thông tin cửa hàng đã lưu, nhưng ${bad} tệp chưa tải được. ${[...errs].join(' ')}`;
   f.hidden = true; $('done').hidden = false; $('done').focus();
@@ -167,15 +173,67 @@ $('retry').onclick = async () => { $('retry').disabled = true; $('done').prepend
 f.onsubmit = async e => {
   e.preventDefault(); if (busy) return; const d = Object.fromEntries(new FormData(f)); say('');
   if (d.trade === OTHER) d.trade = d.trade_other.trim(); delete d.trade_other;
-  if (!gps && d.address.trim().length < 6 && !d.maps_url.trim()) return say('Cần địa chỉ, link Google Maps hoặc vị trí hiện tại.');
+  if (!gps && !(editing && editing.located) && d.address.trim().length < 6 && !d.maps_url.trim()) return say('Cần địa chỉ, link Google Maps hoặc vị trí hiện tại.');
   $('send').disabled = true; $('send').textContent = 'Đang gửi...';
   try {
-    const o = await post({ ...d, ...gps, elapsed: Date.now() - started }); session = { id: o.id, token: o.token };
+    const o = await post({ ...d, ...gps, ...(editing ? { action: 'edit', id: editing.id, token: editing.token, drop } : { elapsed: Date.now() - started }) });
+    session = { id: o.id, token: o.token || editing.token, photos: o.photos || 0 }; drop = []; remember(session.id, session.token, d.name);
     finish(await sendMedia());
   } catch (x) { say(x.server ? x.message : 'Không gửi được. Kiểm tra mạng rồi thử lại, thông tin bạn nhập vẫn còn.'); }
-  finally { $('send').disabled = false; $('send').textContent = 'Gửi chờ duyệt'; }
+  finally { $('send').disabled = false; $('send').textContent = editing ? 'Lưu thay đổi' : 'Gửi chờ duyệt'; }
 };
-$('again').onclick = () => { const p = f.province.value; f.reset(); f.province.value = p; syncTrades(); syncQuote(); gps = null; media = []; session = null; drawMedia(); $('gpsMsg').textContent = 'Dùng khi bạn đang đứng tại cửa hàng.'; $('done').hidden = true; f.hidden = false; f.elements.name.focus(); };
+function clearForm() {
+  const p = f.province.value; f.reset(); f.province.value = p; syncTrades(); syncQuote(); gps = null; media = []; drop = []; session = editing = null; drawMedia(); say('');
+  $('gpsMsg').textContent = 'Dùng khi bạn đang đứng tại cửa hàng.'; $('done').hidden = $('editBar').hidden = true; f.hidden = false;
+  $('h1').textContent = 'Thêm khách hàng'; $('lead').hidden = false; $('send').textContent = 'Gửi chờ duyệt'; drawMine();
+}
+$('again').onclick = () => { clearForm(); refreshMine(); f.elements.name.focus(); };
+
+/* ---------- khách bạn đã gửi: tự sửa ---------- */
+const KEY = 'sapo-map-da-gui';
+let mine = []; try { mine = JSON.parse(localStorage.getItem(KEY)) || []; } catch {}
+const keep = () => { try { localStorage.setItem(KEY, JSON.stringify(mine.map(({ id, token, name }) => ({ id, token, name })))); } catch {} };
+function remember(id, token, name) { mine = [{ id, token, name, status: 'Chờ duyệt' }, ...mine.filter(m => m.id !== id)].slice(0, 100); keep(); drawMine(); }
+const editLink = m => `${location.origin}${location.pathname}#sua=${m.id}.${m.token}`;
+async function copyLink(m, b) { const t = b.textContent; try { await navigator.clipboard.writeText(editLink(m)); b.textContent = 'Đã sao chép'; } catch { prompt('Sao chép link này:', editLink(m)); } setTimeout(() => { b.textContent = t; }, 1800); }
+function drawMine() {
+  $('mine').hidden = !mine.length || !!editing; $('mineNo').textContent = mine.length;
+  $('mineRows').replaceChildren(...mine.map(m => {
+    const d = document.createElement('div'), t = document.createElement('div'), b = document.createElement('b'), s = document.createElement('small'), st = document.createElement('span'), go = document.createElement('button'), cp = document.createElement('button');
+    d.className = 'mi'; b.textContent = m.name; st.className = 'st' + ({ 'Công khai': ' ok', 'Từ chối': ' no' }[m.status] || ''); st.textContent = { 'Công khai': 'Đang trên bản đồ', 'Từ chối': 'Chưa được duyệt' }[m.status] || m.status || '';
+    s.append(st, m.photos == null ? '' : m.photos + m.videos ? `${m.photos} ảnh, ${m.videos} video` : 'Chưa có ảnh'); t.append(b, s);
+    go.type = cp.type = 'button'; go.className = 'btn primary'; go.textContent = 'Sửa'; go.onclick = () => startEdit(m); cp.className = 'btn ghost'; cp.textContent = 'Link sửa'; cp.onclick = () => copyLink(m, cp);
+    d.append(t, cp, go); return d;
+  }));
+}
+async function refreshMine() {
+  if (!API || !mine.length) return;
+  try { const o = await post({ action: 'mine', list: mine.map(({ id, token }) => ({ id, token })) }), by = Object.fromEntries(o.list.map(x => [x.id, x])); mine = mine.filter(m => !by[m.id]?.gone).map(m => ({ ...m, ...by[m.id] })); keep(); drawMine(); } catch {}
+}
+async function startEdit(m) {
+  if (busy || $('send').disabled) return;
+  if (!editing && !f.hidden && (f.elements.name.value.trim() || media.length) && !confirm('Thông tin đang nhập dở sẽ mất. Vẫn mở khách này để sửa?')) return;
+  clearForm(); $('send').disabled = true; say('Đang mở thông tin đã gửi...', true);
+  try {
+    const o = await post({ action: 'open', id: m.id, token: m.token }), v = o.data;
+    editing = { id: m.id, token: m.token, located: o.located };
+    for (const k of ['name', 'brand', 'product', 'address', 'maps_url', 'province', 'category', 'quote', 'before']) f.elements[k].value = v[k] ?? '';
+    syncTrades(); trade.value = v.trade; if (v.trade && trade.value !== v.trade) { trade.value = OTHER; syncOther(); other.value = v.trade; }
+    syncQuote(); quoteOk.checked = !!(v.quote || v.before);
+    media = [...o.photos.map(u => ({ kind: 'photo', old: u, sent: true })), ...o.videos.map(u => ({ kind: 'video', old: u, sent: true }))]; drawMedia();
+    $('h1').textContent = 'Sửa khách hàng'; $('lead').hidden = true; $('send').textContent = 'Lưu thay đổi'; $('editBar').hidden = false;
+    $('editText').textContent = `Đang sửa ${v.name}. ${o.status === 'Công khai' ? 'Lưu xong, khách tạm rời bản đồ cho đến khi được duyệt lại.' : 'Lưu xong, khách sẽ chờ duyệt.'}`;
+    if (o.located) $('gpsMsg').textContent = 'Đã có vị trí. Chỉ bấm lại nếu vị trí cũ bị sai và bạn đang đứng tại cửa hàng.';
+    say(''); drawMine(); if (!mine.some(x => x.id === m.id)) { mine.unshift({ ...m, name: v.name, status: o.status }); keep(); } $('h1').scrollIntoView({ block: 'center' });
+    if (media.length) post({ action: 'thumbs', id: m.id, token: m.token }).then(t => { media.forEach(x => { if (x.old && t.thumbs[x.old]) x.data = t.thumbs[x.old]; }); if (editing?.id === m.id) drawMedia(); }).catch(() => {});
+  } catch (x) { say(x.server ? x.message : 'Không mở được. Kiểm tra mạng rồi thử lại.'); }
+  finally { $('send').disabled = !API; }
+}
+$('editStop').onclick = () => { if (!busy && !$('send').disabled) clearForm(); };
+$('fix').onclick = () => startEdit(session); $('link').onclick = e => copyLink(session, e.currentTarget);
+drawMine(); refreshMine();
+function openHash() { const h = /^#sua=(KH-[0-9A-F]{8})\.([\w-]{20,60})$/.exec(location.hash); if (h) { history.replaceState(null, '', location.pathname + location.search); startEdit({ id: h[1], token: h[2] }); } }
+addEventListener('hashchange', openHash); openHash();
 </script>
 </body>
 </html>
